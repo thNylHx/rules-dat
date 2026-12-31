@@ -1,8 +1,6 @@
 # rules-dat
 
-自建的 geosite / geoip 规则数据仓库，布局与 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)
-保持一致，可作为其平替：现有配置只需把 URL 里的 `MetaCubeX/meta-rules-dat`
-换成 `thNylHx/rules-dat`，路径不变。
+geosite / geoip 规则数据仓库：全分类、多格式，每日自动构建。
 
 ## 分支与布局
 
@@ -94,8 +92,7 @@ sing-box：
 - `geolocation-!cn` = DLC `geolocation-!cn` + `gfw`，排除带 `@cn`
   属性与 `.cn` 后缀的条目。
 - `category-ads-all` 直接用 DLC 同名分类（其 include 组成见上游
-  `data/category-ads-all`）。MetaCubeX 的同名分类在此之外可能另有增补，
-  条数差异以影子对比为准。
+  `data/category-ads-all`）。
 - `gfw` 只提取能归约到域名的 ABP 规则，白名单（`@@`）与正则规则不收。
 
 构建脚本 `scripts/build.py` 只用 Python 标准库；`.mrs` 由 mihomo 官方
@@ -105,12 +102,24 @@ sing-box：
 单分类骤降超过 30%（且旧条数 ≥ 100）时熔断中止、不覆盖旧成品，
 确认无误后可手动触发并勾选 allow_drop 发布。
 
-## 与 MetaCubeX 的关系
+## 同类仓库
 
-本仓库是独立构建的平替，不是 MetaCubeX 的镜像：数据直接来自上表源头，
-不经过 MetaCubeX。布局与分类命名与其对齐只是为了迁移时只换 URL。
-不提供 `geosite.dat` / `geoip.dat` / `country.mmdb` 等整库文件，
-需要整库的客户端请继续用 MetaCubeX 或 Loyalsoldier 的发布。
+构建方式与分类口径参考了以下同类项目，数据直接来自上表源头：
+
+- [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)：
+  mihomo 官方规则数据，分支与目录布局与本仓库相同，另提供
+  `geosite.dat` / `geoip.dat` / `country.mmdb` 等整库文件。
+- [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)：
+  geosite/geoip 增强版 dat，cn / geolocation-!cn / gfw 口径的主要参照。
+- [Loyalsoldier/geoip](https://github.com/Loyalsoldier/geoip)：
+  本仓库 geoip 分类的来源。
+- [DustinWin/ruleset_geodata](https://github.com/DustinWin/ruleset_geodata)：
+  mihomo / sing-box 双格式规则集，cn / proxy 的 @cn 口径处理可对照。
+- [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community)：
+  geosite 分类的源头。
+
+本仓库不提供整库文件，需要 `geosite.dat` / `country.mmdb` 的客户端
+请用上面 MetaCubeX 或 Loyalsoldier 的发布。
 
 ## 许可证与署名
 
