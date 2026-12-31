@@ -1,0 +1,5 @@
+# 构建产物与上游克隆不进 main 分支（成品在 meta/sing 孤儿分支）
+out/
+src/
+__pycache__/
+*.pyc

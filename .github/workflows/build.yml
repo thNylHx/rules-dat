@@ -1,0 +1,94 @@
+name: 构建规则数据
+
+# 每日北京时间 07:00 构建（错开 MetaCubeX 06:30 那轮，上游数据已就绪），
+# 成品 force-push 到 meta / sing 两个孤儿分支，不留历史。
+# 注意：GITHUB_TOKEN 推送的分支不会触发下游 workflow（GitHub 防递归），
+# 下游靠各自定时错峰拉取，不要为此扩 actions:write 手动 dispatch。
+
+on:
+  schedule:
+    - cron: "0 23 * * *" # UTC 23:00 = 北京时间次日 07:00
+  workflow_dispatch:
+    inputs:
+      allow_drop:
+        description: "骤降熔断触发时仍发布"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # 只需推 meta/sing 分支
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出 main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 跑单元测试
+        run: python3 scripts/test_build.py
+
+      - name: 下载 mihomo 与 sing-box 二进制
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          mihomo_url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/MetaCubeX/mihomo/releases/latest \
+            | jq -r '.assets[] | select(.name | test("^mihomo-linux-amd64-v[0-9.]+\\.gz$")) | .browser_download_url' | head -1)
+          curl -fsSL "$mihomo_url" | gunzip > "$RUNNER_TEMP/bin/mihomo"
+          sing_url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/SagerNet/sing-box/releases/latest \
+            | jq -r '.assets[] | select(.name | test("^sing-box-[0-9.]+-linux-amd64\\.tar\\.gz$")) | .browser_download_url' | head -1)
+          curl -fsSL "$sing_url" | tar -xz -C "$RUNNER_TEMP/bin" --strip-components=1 --wildcards '*/sing-box'
+          chmod +x "$RUNNER_TEMP/bin/mihomo" "$RUNNER_TEMP/bin/sing-box"
+          "$RUNNER_TEMP/bin/mihomo" -v
+          "$RUNNER_TEMP/bin/sing-box" version
+
+      - name: 取上一版 stats 做熔断比对
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          # 首次运行 meta 分支不存在，跳过比对
+          if git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+               fetch --depth 1 origin meta 2>/dev/null; then
+            git show FETCH_HEAD:stats.json > "$RUNNER_TEMP/prev-stats.json" || true
+          fi
+          ls -l "$RUNNER_TEMP/prev-stats.json" 2>/dev/null || echo "无上一版 stats，跳过熔断比对"
+
+      - name: 构建
+        run: |
+          set -Eeuo pipefail
+          args=(--fetch --src-root "$RUNNER_TEMP/src" --out out
+                --mihomo "$RUNNER_TEMP/bin/mihomo"
+                --sing-box "$RUNNER_TEMP/bin/sing-box")
+          [[ -f "$RUNNER_TEMP/prev-stats.json" ]] && args+=(--prev-stats "$RUNNER_TEMP/prev-stats.json")
+          [[ "${{ inputs.allow_drop }}" == "true" ]] && args+=(--allow-drop)
+          python3 scripts/build.py "${args[@]}"
+
+      - name: 发布 meta / sing 孤儿分支
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          publish() {
+            local dir="$1" branch="$2"
+            git -C "$dir" init -q -b "$branch"
+            git -C "$dir" config user.name "github-actions[bot]"
+            git -C "$dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$dir" add -A
+            git -C "$dir" commit -q -m "Auto build $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+            git -C "$dir" -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+              push --force "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:$branch"
+          }
+          publish out/meta meta
+          publish out/sing sing
