@@ -1,6 +1,6 @@
 name: 构建规则数据
 
-# 每日北京时间 21:47 计划构建（UTC 13:47，避开 UTC 00/06/12 高峰小时与整点分钟；
+# 每日香港时间 21:47 计划构建（避开高峰小时与整点分钟；
 # 小仓库 schedule 实测延迟约 5 小时，按延迟倒推，成品凌晨就绪，赶在 Tools 早上拉取前），
 # 成品 force-push 到 meta / sing 两个孤儿分支，不留历史。
 # 注意：GITHUB_TOKEN 推送的分支不会触发下游 workflow（GitHub 防递归），
@@ -8,7 +8,8 @@ name: 构建规则数据
 
 on:
   schedule:
-    - cron: "47 13 * * *" # UTC 13:47 = 北京时间 21:47
+    - cron: '47 21 * * *' # 香港时间 21:47
+      timezone: "Asia/Hong_Kong"
   workflow_dispatch:
     inputs:
       allow_drop:
