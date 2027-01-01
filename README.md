@@ -121,7 +121,8 @@ sing-box：
 
 ## 许可证与署名
 
-构建脚本与本文档以 MIT 许可证发布。成品数据版权归各上游所有，遵循其
+构建脚本与本文档以 [MIT 许可证](LICENSE) 发布，LICENSE 只覆盖这两部分。
+成品数据版权归各上游所有，遵循其
 各自许可证：domain-list-community 为 MIT，dnsmasq-china-list 为
 MIT，GFWList 为 LGPL-2.1，Loyalsoldier/geoip 为 CC BY-SA 4.0
 （其 MaxMind GeoLite2 底层数据署名：This product includes GeoLite2
