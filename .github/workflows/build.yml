@@ -1,13 +1,14 @@
 name: 构建规则数据
 
-# 每日北京时间 07:00 构建（错开 MetaCubeX 06:30 那轮，上游数据已就绪），
+# 每日北京时间 07:17 构建（避开整点高负载时段，排队的定时任务可能被丢弃；
+# 也错开 MetaCubeX 06:30 那轮，上游数据已就绪），
 # 成品 force-push 到 meta / sing 两个孤儿分支，不留历史。
 # 注意：GITHUB_TOKEN 推送的分支不会触发下游 workflow（GitHub 防递归），
 # 下游靠各自定时错峰拉取，不要为此扩 actions:write 手动 dispatch。
 
 on:
   schedule:
-    - cron: "0 23 * * *" # UTC 23:00 = 北京时间次日 07:00
+    - cron: "17 23 * * *" # UTC 23:17 = 北京时间次日 07:17
   workflow_dispatch:
     inputs:
       allow_drop:

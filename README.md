@@ -100,8 +100,8 @@ sing-box：
 
 构建脚本 `scripts/build.py` 只用 Python 标准库；`.mrs` 由 mihomo 官方
 二进制 `convert-ruleset` 编译，`.srs` 由 sing-box 官方二进制
-`rule-set compile` 编译。每日北京时间 07:00 由 GitHub Actions 构建
-（错开 MetaCubeX 06:30 那轮）。发布前与上一版 `stats.json` 比对条数，
+`rule-set compile` 编译。每日北京时间 07:17 由 GitHub Actions 构建
+（避开整点高负载时段，也错开 MetaCubeX 06:30 那轮）。发布前与上一版 `stats.json` 比对条数，
 单分类骤降超过 30%（且旧条数 ≥ 100）时熔断中止、不覆盖旧成品，
 确认无误后可手动触发并勾选 allow_drop 发布。
 
