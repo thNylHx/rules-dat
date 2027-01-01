@@ -160,7 +160,7 @@ _GFW_EXTRA = ("google.com google.ad google.ae google.com.af google.com.ag google
 
 
 def parse_gfwlist(text):
-    """GFWList 是 base64 编码的 ABP 规则，提取被墙域名（后缀匹配）。
+    """GFWList 是 base64 编码的 ABP 规则，提取域名（后缀匹配）。
 
     口径对齐 cokebar/gfwlist2dnsmasq（MetaCubeX 用的就是它）：忽略注释、
     @@ 白名单与 IP 行，剥 ||/| 与协议头，截路径，通配符归约到域名，
@@ -237,7 +237,7 @@ def render_classical(entries):
 
 
 def render_domain_text(entries):
-    """mihomo domain 文本：后缀写 +.域名，精确写裸域名；keyword/regexp 无处安放，返回丢弃数。"""
+    """mihomo domain 文本：后缀写 +.域名，精确写裸域名；keyword/regexp 不进 domain 文本，返回丢弃数。"""
     lines, dropped = set(), 0
     for e in entries:
         if e.kind == "domain":

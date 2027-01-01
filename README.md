@@ -1,10 +1,10 @@
 # rules-dat
 
-geosite / geoip 规则数据仓库：全分类、多格式，每日自动构建。
+geosite / geoip 规则数据，每日自动构建，分类和格式都给全。
 
 ## 分支与布局
 
-`main` 分支只放构建脚本与本文档；成品在两个孤儿分支，每日构建后
+`main` 分支只放脚本、workflow 与本文档；成品在两个孤儿分支，每日构建后
 force-push 覆盖，不留历史。
 
 ### meta 分支（mihomo / Surge / Loon / Shadowrocket / Quantumult X）
@@ -55,9 +55,9 @@ RULE-SET,https://raw.githubusercontent.com/thNylHx/rules-dat/meta/geo/geosite/cl
 ```
 
 注意 classical 里的 `DOMAIN-REGEX` 是 mihomo 写法，Surge 不支持该类型，
-Surge 消费端需自行剔除该类型行（条数很少，见 stats.json 的
-`dropped_keyword_regexp` 字段；该字段同时是 domain 文本与 .mrs 里
-放不下的 keyword/regexp 条数）。
+Surge 消费端需自行剔除该类型行。stats.json 的 `dropped_keyword_regexp`
+是 domain 文本与 .mrs 里放不下的 keyword 与 regexp 合计，不能直接当
+regex 条数。
 
 sing-box：
 
@@ -89,14 +89,14 @@ sing-box：
 
 - `cn` = DLC `cn` + dnsmasq-china accelerated，排除 `top` 顶级后缀
   条目，并去掉已被父域名覆盖的子域名条目。
-- `gfw` 按 gfwlist2dnsmasq 口径从 GFWList 提取，含其固定补入的
+- `gfw` 按 gfwlist2dnsmasq 口径从 GFWList 提取，只收能归约到域名的
+  ABP 规则，白名单（`@@`）与正则规则不收；含其固定补入的
   Google/Blogspot 域名表，同样做子域名去重。
 - `geolocation-!cn` = DLC `geolocation-!cn` + `gfw` + `ipleak.net`、
   `browserleaks.org`，排除带 `@cn` 属性与 `.cn` 后缀的条目，并做
   子域名去重。
-- `category-ads-all` 直接用 DLC 同名分类（其 include 组成见上游
-  `data/category-ads-all`）。
-- `gfw` 只提取能归约到域名的 ABP 规则，白名单（`@@`）与正则规则不收。
+- `category-ads-all` 直接用 DLC 同名分类，不做额外处理（include 组成
+  见上游 `data/category-ads-all`）。
 
 构建脚本 `scripts/build.py` 只用 Python 标准库；`.mrs` 由 mihomo 官方
 二进制 `convert-ruleset` 编译，`.srs` 由 sing-box 官方二进制
@@ -110,16 +110,11 @@ sing-box：
 构建方式与分类口径参考了以下同类项目，数据直接来自上表源头：
 
 - [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)：
-  mihomo 官方规则数据，分支与目录布局与本仓库相同，另提供
-  `geosite.dat` / `geoip.dat` / `country.mmdb` 等整库文件。
+  mihomo 官方规则数据，分支与目录布局与本仓库相同。
 - [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)：
   geosite/geoip 增强版 dat，cn / geolocation-!cn / gfw 口径的主要参照。
-- [Loyalsoldier/geoip](https://github.com/Loyalsoldier/geoip)：
-  本仓库 geoip 分类的来源。
 - [DustinWin/ruleset_geodata](https://github.com/DustinWin/ruleset_geodata)：
-  mihomo / sing-box 双格式规则集，cn / proxy 的 @cn 口径处理可对照。
-- [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community)：
-  geosite 分类的源头。
+  mihomo / sing-box 双格式规则集。
 
 本仓库不提供整库文件，需要 `geosite.dat` / `country.mmdb` 的客户端
 请用上面 MetaCubeX 或 Loyalsoldier 的发布。
