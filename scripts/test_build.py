@@ -54,11 +54,23 @@ class TestDerivedSources(unittest.TestCase):
         self.assertEqual(build.parse_dnsmasq_china(text), ["example.cn", "a.b.com"])
 
     def test_gfwlist(self):
-        raw = ("! comment\n||blocked.com^\n|https://also-blocked.net/path\n"
+        raw = ("! comment\n||blocked.com\n|https://also-blocked.net/path\n"
                 "@@||whitelist.com^\n/regexp.*/\n.plain.org\n")
         encoded = base64.b64encode(raw.encode()).decode()
-        self.assertEqual(build.parse_gfwlist(encoded),
-                         ["also-blocked.net", "blocked.com", "plain.org"])
+        result = build.parse_gfwlist(encoded)
+        for domain in ("also-blocked.net", "blocked.com", "plain.org",
+                       "google.com", "blogspot.com", "twimg.edgesuite.net"):
+            self.assertIn(domain, result)
+        self.assertNotIn("whitelist.com", result)
+
+    def test_polish(self):
+        entries = [build.Entry("domain", "example.com", frozenset()),
+                   build.Entry("domain", "sub.example.com", frozenset()),
+                   build.Entry("full", "exact.example.com", frozenset()),
+                   build.Entry("domain", "other.org", frozenset()),
+                   build.Entry("keyword", "ads", frozenset())]
+        self.assertEqual([e.value for e in build.polish(entries)],
+                         ["example.com", "other.org", "ads"])
 
 
 class TestRender(unittest.TestCase):

@@ -147,37 +147,74 @@ def parse_dnsmasq_china(text):
     return domains
 
 
-_HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+_GFW_IGNORE_RE = re.compile(r"^!|^\[|^@@|(https?://)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+")
+_GFW_HEAD_RE = re.compile(r"^(\|\|?)?(https?://)?")
+_GFW_TAIL_RE = re.compile(r"/.*$|%2F.*$")
+_GFW_DOMAIN_RE = re.compile(r"([a-zA-Z0-9][-a-zA-Z0-9]*(\.[a-zA-Z0-9][-a-zA-Z0-9]*)+)")
+_GFW_WILDCARD_RE = re.compile(
+    r"^(([a-zA-Z0-9]*\*[-a-zA-Z0-9]*)?(\.))?"
+    r"([a-zA-Z0-9][-a-zA-Z0-9]*(\.[a-zA-Z0-9][-a-zA-Z0-9]*)+)(\*[a-zA-Z0-9]*)?")
+
+# gfwlist2dnsmasq 固定补入的 Google 搜索域名与 Blogspot 域名
+_GFW_EXTRA = ("google.com google.ad google.ae google.com.af google.com.ag google.com.ai google.al google.am google.co.ao google.com.ar google.as google.at google.com.au google.az google.ba google.com.bd google.be google.bf google.bg google.com.bh google.bi google.bj google.com.bn google.com.bo google.com.br google.bs google.bt google.co.bw google.by google.com.bz google.ca google.cd google.cf google.cg google.ch google.ci google.co.ck google.cl google.cm google.cn google.com.co google.co.cr google.com.cu google.cv google.com.cy google.cz google.de google.dj google.dk google.dm google.com.do google.dz google.com.ec google.ee google.com.eg google.es google.com.et google.fi google.com.fj google.fm google.fr google.ga google.ge google.gg google.com.gh google.com.gi google.gl google.gm google.gp google.gr google.com.gt google.gy google.com.hk google.hn google.hr google.ht google.hu google.co.id google.ie google.co.il google.im google.co.in google.iq google.is google.it google.je google.com.jm google.jo google.co.jp google.co.ke google.com.kh google.ki google.kg google.co.kr google.com.kw google.kz google.la google.com.lb google.li google.lk google.co.ls google.lt google.lu google.lv google.com.ly google.co.ma google.md google.me google.mg google.mk google.ml google.com.mm google.mn google.ms google.com.mt google.mu google.mv google.mw google.com.mx google.com.my google.co.mz google.com.na google.com.nf google.com.ng google.com.ni google.ne google.nl google.no google.com.np google.nr google.nu google.co.nz google.com.om google.com.pa google.com.pe google.com.pg google.com.ph google.com.pk google.pl google.pn google.com.pr google.ps google.pt google.com.py google.com.qa google.ro google.ru google.rw google.com.sa google.com.sb google.sc google.se google.com.sg google.sh google.si google.sk google.com.sl google.sn google.so google.sm google.sr google.st google.com.sv google.td google.tg google.co.th google.com.tj google.tk google.tl google.tm google.tn google.to google.com.tr google.tt google.com.tw google.co.tz google.com.ua google.co.ug google.co.uk google.com.uy google.co.uz google.com.vc google.co.ve google.vg google.co.vi google.com.vn google.vu google.ws google.rs google.co.za google.co.zm google.co.zw google.cat blogspot.ca blogspot.co.uk blogspot.com blogspot.com.ar blogspot.com.au blogspot.com.br blogspot.com.by blogspot.com.co blogspot.com.cy blogspot.com.ee blogspot.com.eg blogspot.com.es blogspot.com.mt blogspot.com.ng blogspot.com.tr blogspot.com.uy blogspot.de blogspot.gr blogspot.in blogspot.mx blogspot.ch blogspot.fr blogspot.ie blogspot.it blogspot.pt blogspot.ro blogspot.sg blogspot.be blogspot.no blogspot.se blogspot.jp blogspot.in blogspot.ae blogspot.al blogspot.am blogspot.ba blogspot.bg blogspot.ch blogspot.cl blogspot.cz blogspot.dk blogspot.fi blogspot.gr blogspot.hk blogspot.hr blogspot.hu blogspot.ie blogspot.is blogspot.kr blogspot.li blogspot.lt blogspot.lu blogspot.md blogspot.mk blogspot.my blogspot.nl blogspot.no blogspot.pe blogspot.qa blogspot.ro blogspot.ru blogspot.se blogspot.sg blogspot.si blogspot.sk blogspot.sn blogspot.tw blogspot.ug blogspot.cat twimg.edgesuite.net").split()
 
 
 def parse_gfwlist(text):
     """GFWList 是 base64 编码的 ABP 规则，提取被墙域名（后缀匹配）。
 
-    处理 ||域名^、|http(s)://域名、.域名、裸域名；跳过 @@ 白名单、
-    /正则/、元素隐藏规则和带路径无法归约到域名的条目。
+    口径对齐 cokebar/gfwlist2dnsmasq（MetaCubeX 用的就是它）：忽略注释、
+    @@ 白名单与 IP 行，剥 ||/| 与协议头，截路径，通配符归约到域名，
+    再补入其固定的 Google/Blogspot 域名表。
     """
     try:
         decoded = base64.b64decode(text).decode("utf-8", "replace")
     except Exception:
         decoded = text
-    domains = set()
+    domains = set(_GFW_EXTRA)
     for raw in decoded.splitlines():
-        line = raw.strip()
-        if not line or line.startswith(("!", "[", "@@", "/", "#")) or "##" in line:
+        if _GFW_IGNORE_RE.search(raw):
             continue
-        if line.startswith("||"):
-            host = re.split(r"[\^/:*]", line[2:], 1)[0]
-        elif line.startswith("|"):
-            host = re.sub(r"^\|https?://", "", line)
-            host = re.split(r"[/:*]", host, 1)[0]
-        elif line.startswith("."):
-            host = re.split(r"[/:*^]", line[1:], 1)[0]
-        else:
-            host = re.split(r"[/:*^]", line, 1)[0]
-        host = host.strip().lower().lstrip("*.")
-        if _HOST_RE.match(host) and not re.fullmatch(r"[0-9.]+", host):
-            domains.add(host)
+        line = _GFW_TAIL_RE.sub("", _GFW_HEAD_RE.sub("", raw))
+        if not _GFW_DOMAIN_RE.search(line):
+            continue
+        line = _GFW_WILDCARD_RE.sub(r"\4", line).strip().lower()
+        # 含 ^、: 等非法字符的行在 MetaCubeX 侧会被域名校验丢弃，这里同样丢弃
+        if _GFW_DOMAIN_RE.fullmatch(line):
+            domains.add(line)
     return sorted(domains)
+
+
+def polish(entries):
+    """去掉已被父域名后缀条目覆盖的子域名条目（对齐 MetaCubeX 的 Polish）。
+
+    domain 条目覆盖其子域名的 domain/full 条目；带属性的父条目只覆盖
+    属性相同或无属性的子条目。keyword/regexp 不参与。
+    """
+    parents = set()
+    for e in entries:
+        if e.kind == "domain":
+            parents.add(e.value)
+            if e.attrs:
+                parents.add(e.value + ":" + ",".join(sorted(e.attrs)))
+    result = []
+    for e in entries:
+        if e.kind in ("keyword", "regexp"):
+            result.append(e)
+            continue
+        key = e.value
+        if e.attrs:
+            key = e.value + ":" + ",".join(sorted(e.attrs))
+        if e.kind == "full":
+            key = "." + key
+        redundant = False
+        while "." in key:
+            key = key.split(".", 1)[1]
+            if key in parents:
+                redundant = True
+                break
+        if not redundant:
+            result.append(e)
+    return result
 
 
 # ---------- 渲染 ----------
@@ -270,19 +307,21 @@ def build_geosite(src_root):
     for name in resolver.categories():
         result[name] = list(resolver.resolve(name))
 
-    # cn = DLC cn + dnsmasq-china accelerated（MetaCubeX 另有 cn-remove 补丁
-    # 排除少量域名，本仓库不复制该补丁，差异见 README）
+    # cn = DLC cn + dnsmasq-china accelerated，排除 cn-remove 的 top
+    # 顶级后缀条目，再做子域名去重（对齐 MetaCubeX 口径）
     china_conf = src_root / "dnsmasq-china-list" / "accelerated-domains.china.conf"
     cn = {e.key(): e for e in result["cn"]}
     for domain in parse_dnsmasq_china(china_conf.read_text(encoding="utf-8")):
         cn.setdefault(("domain", domain), Entry("domain", domain, frozenset()))
-    result["cn"] = list(cn.values())
+    cn.pop(("domain", "top"), None)
+    result["cn"] = polish(list(cn.values()))
 
     # gfw 来自 GFWList；geolocation-!cn = DLC 同名 + gfw，
     # 排除带 @cn 属性与 .cn 后缀的条目（对齐 MetaCubeX 口径）
     gfw_domains = parse_gfwlist(
         (src_root / "gfwlist" / "gfwlist.txt").read_text(encoding="utf-8"))
-    result["gfw"] = [Entry("domain", d, frozenset()) for d in gfw_domains]
+    result["gfw"] = polish(
+        [Entry("domain", d, frozenset()) for d in gfw_domains])
 
     geo = {}
     for e in result["geolocation-!cn"]:
@@ -292,7 +331,9 @@ def build_geosite(src_root):
     for domain in gfw_domains:
         if not domain.endswith(".cn"):
             geo.setdefault(("domain", domain), Entry("domain", domain, frozenset()))
-    result["geolocation-!cn"] = list(geo.values())
+    for domain in ("ipleak.net", "browserleaks.org"):
+        geo.setdefault(("domain", domain), Entry("domain", domain, frozenset()))
+    result["geolocation-!cn"] = polish(list(geo.values()))
 
     # @cn 变体：凡分类内有带 @cn 属性的条目就生成 <分类>@cn
     # （apple/microsoft/steam/google 等都在内）

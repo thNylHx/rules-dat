@@ -87,10 +87,13 @@ sing-box：
 
 派生分类口径对齐 MetaCubeX：
 
-- `cn` = DLC `cn` + dnsmasq-china accelerated。MetaCubeX 另有
-  `cn-remove` 补丁排除少量域名，本仓库不复制该补丁，`cn` 条数会略多。
-- `geolocation-!cn` = DLC `geolocation-!cn` + `gfw`，排除带 `@cn`
-  属性与 `.cn` 后缀的条目。
+- `cn` = DLC `cn` + dnsmasq-china accelerated，排除 `top` 顶级后缀
+  条目，并去掉已被父域名覆盖的子域名条目。
+- `gfw` 按 gfwlist2dnsmasq 口径从 GFWList 提取，含其固定补入的
+  Google/Blogspot 域名表，同样做子域名去重。
+- `geolocation-!cn` = DLC `geolocation-!cn` + `gfw` + `ipleak.net`、
+  `browserleaks.org`，排除带 `@cn` 属性与 `.cn` 后缀的条目，并做
+  子域名去重。
 - `category-ads-all` 直接用 DLC 同名分类（其 include 组成见上游
   `data/category-ads-all`）。
 - `gfw` 只提取能归约到域名的 ABP 规则，白名单（`@@`）与正则规则不收。
